@@ -31,3 +31,9 @@ Un collegamento di accesso scaduto o una navigazione incompleta non sospendono d
 Aggiorna questa app dalla sua pagina Home Assistant e l’integrazione da HACS. Le versioni possono differire. Il normale aggiornamento conserva i dati persistenti; non serve disinstallare l’app.
 
 Il percorso attuale richiede Internet e usa il sito Samsung. Funziona con il Mac spento. Il controllo OCF locale dei MIM-H04EN non è incluso in questa versione.
+
+### Accessi Samsung e notifiche (1.0.7)
+
+Ogni sei ore di funzionamento, con sessione attiva, l’app legge la pagina SmartThings senza seguire reindirizzamenti o inviare la password. Samsung decide la durata della sessione. Quando serve il recupero, l’app attende fino a cinque secondi in più per verificare se il sito completa l’accesso da solo.
+
+In Configurazione, `min_login_minutes` indica la distanza minima tra due tentativi automatici con credenziali (da 5 a 1440 minuti, valore iniziale 5, massimo tre tentativi l’ora). Il limite vale anche dopo un riavvio e non blocca il riuso della sessione. Un intervallo superiore alla durata della sessione può lasciare indisponibili dispositivi e automazioni fino al prossimo tentativo. Per esempio, con 1440 minuti e una scadenza dopo otto ore potresti restare senza controllo per sedici ore. Gli avvisi di sicurezza Samsung restano attivi.
