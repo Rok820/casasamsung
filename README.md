@@ -1,6 +1,14 @@
 # Casa Samsung per Home Assistant
 
-Di **Riccardo Burrai · [@rickyb82](https://github.com/rickyb82)**.
+Progetto originale di **Riccardo Burrai · [@rickyb82](https://github.com/rickyb82)**.
+
+## Versione personale di Rok820
+
+Questo fork contiene l’**app 1.0.7** e l’**integrazione 1.0.6**. L’app controlla la sessione ogni sei ore e attende il completamento dell’accesso automatico prima di usare la password. La durata della sessione dipende da Samsung. Vedi [opzioni e limiti](addons/casa_samsung/DOCS.md).
+
+Per provare l’app modificata, il repository dello Store è `https://github.com/Rok820/casasamsung`. Se usi già la versione originale, conserva un backup e verifica l’abbinamento prima di passare alla copia. Evita di eseguire le due app contemporaneamente.
+
+## Funzioni
 
 Porta i dispositivi del tuo account Samsung in Home Assistant: climatizzatori, frigoriferi, lavatrici e gli altri apparecchi compatibili. Scegli le case da importare; dispositivi ed entità vengono rilevati automaticamente in base alle funzioni disponibili.
 
@@ -16,7 +24,7 @@ Il login Samsung si effettua dentro Home Assistant. La sessione viene salvata su
 
 Il controllo attuale passa dal sito SmartThings e richiede il cloud Samsung. Il Mac può restare spento: tutto gira su Home Assistant. Il controllo OCF locale dei MIM-H04EN è ancora in analisi e non è incluso in questa versione.
 
-## Installazione rapida
+## Installazione del progetto originale
 
 Lo stesso repository va aggiunto **in due punti**: HACS installa l’integrazione, lo Store delle App installa il browser che conserva il login.
 
@@ -47,7 +55,7 @@ La disponibilità dipende dal modello e dai dati restituiti da Samsung. Alcune e
 - [Installazione, login e configurazione](docs/INSTALLAZIONE.md)
 - [Dettagli tecnici, comandi avanzati e verifiche](docs/DETTAGLI-TECNICI.md)
 - [Documentazione dell’add-on](addons/casa_samsung/DOCS.md)
-- [Release e download](https://github.com/rickyb82/casasamsung/releases/latest)
-- [Segnalazioni](https://github.com/rickyb82/casasamsung/issues)
+- [Release del progetto originale](https://github.com/rickyb82/casasamsung/releases/latest)
+- [Segnalazioni del progetto originale](https://github.com/rickyb82/casasamsung/issues)
 
-Versioni attuali: integrazione **1.0.6**, add-on **1.0.6**. Si aggiornano separatamente. Casa Samsung è un progetto indipendente, non un’integrazione ufficiale Samsung.
+Versioni attuali: integrazione **1.0.6**, add-on **1.0.7**. Si aggiornano separatamente. Casa Samsung è un progetto indipendente, non un’integrazione ufficiale Samsung.
