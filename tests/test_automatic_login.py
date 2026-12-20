@@ -314,3 +314,68 @@ async def test_session_diagnostics_never_expose_saved_identity_or_secret(aiohttp
     result=json.loads(body)
     assert result['reason']=='expired_login_flow'
     assert result['credentials']=={'configured':True,'enabled':True,'blocked':None}
+
+
+@pytest.mark.asyncio
+async def test_slow_sso_never_uses_saved_password(tmp_path, monkeypatch):
+    page = Page('https://account.samsung.com/login')
+    b = browser_for(tmp_path, [page])
+    await b.save_credentials('example@example.org', 'fixture-password')
+    page.goto.side_effect = None
+    b._fill_credentials = AsyncMock()
+    async def redirect(_):
+        page.url = 'https://my.smartthings.com/advanced'
+    monkeypatch.setattr('samsung.asyncio.sleep', redirect)
+    assert await b.session()
+    page.evaluate.assert_awaited()
+    b._fill_credentials.assert_not_awaited()
+    assert 'last_attempt' not in b._credentials
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('result', [True, False, TimeoutError()])
+async def test_refresh_is_read_only_rate_limited_and_never_logs_in(tmp_path, result):
+    page = Page('https://my.smartthings.com/advanced')
+    b = browser_for(tmp_path, [page])
+    b.authenticated = True
+    b.persist = AsyncMock()
+    b._recover_session = AsyncMock()
+    page.evaluate.side_effect = [result]
+    await b._refresh_web_session()
+    page.evaluate.assert_not_awaited()
+    b._next_session_check = 0
+    await b._refresh_web_session()
+    await b._refresh_web_session()
+    page.evaluate.assert_awaited_once()
+    assert "redirect: 'manual'" in page.evaluate.await_args.args[0]
+    assert b.persist.await_count == int(result is True)
+    b._recover_session.assert_not_awaited()
+    page.goto.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_refresh_respects_manual_session_and_origin(tmp_path):
+    page = Page('https://my.smartthings.com.invalid/')
+    b = browser_for(tmp_path, [page])
+    b.authenticated = True
+    b._next_session_check = 0
+    await b._refresh_web_session()
+    page.url = 'https://my.smartthings.com/advanced'
+    b._manual_required = True
+    await b._refresh_web_session()
+    page.evaluate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_long_interval_survives_restart(tmp_path, monkeypatch):
+    b = browser_for(tmp_path)
+    await b.save_credentials('example@example.org', 'fixture-password')
+    now = 100000
+    monkeypatch.setattr('samsung.time.time', lambda: now)
+    assert b._begin_login_attempt()
+    b = browser_for(tmp_path)
+    b.min_login_seconds = 86400
+    now += 8 * 3600
+    assert not b._begin_login_attempt()
+    now += 16 * 3600
+    assert b._begin_login_attempt()
