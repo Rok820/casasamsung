@@ -66,6 +66,8 @@ class SamsungBrowser:
         self.definitions: dict[str, dict] = {}
         self._session_file = data_dir / "session.json"
         self._cookie_task = None
+        self._next_session_check = time.monotonic() + 6 * 3600
+        self.min_login_seconds = 300
         self.recovery_state = "idle"
         self.recovery_reason = None
         self._recovery_task = None
@@ -140,9 +142,61 @@ class SamsungBrowser:
         while True:
             await asyncio.sleep(30)
             try:
-                await self.session()
+                if await self.session():
+                    await self._refresh_web_session()
             except Exception:
                 LOGGER.info("Verifica periodica della sessione rinviata.")
+
+    async def _refresh_web_session(self) -> None:
+        """Give a sliding session a chance to renew without following sign-in redirects."""
+        if time.monotonic() < self._next_session_check:
+            return
+        async with self.lock:
+            now = time.monotonic()
+            if (now < self._next_session_check or not self.authenticated
+                    or self._manual_required or now < self._manual_until
+                    or (self._recovery_task and not self._recovery_task.done())):
+                return
+            page = await self.select_valid_page()
+            if not page or not page.url.startswith(ORIGIN + "/"):
+                return
+            self._next_session_check = now + 6 * 3600
+            try:
+                ok = await page.evaluate("""async () => {
+                    const response = await fetch('/advanced', {
+                        credentials: 'same-origin', mode: 'same-origin', cache: 'no-store',
+                        redirect: 'manual', signal: AbortSignal.timeout(5000)
+                    });
+                    return response.ok;
+                }""")
+                if ok:
+                    await self.persist()
+                    LOGGER.info("Pagina SmartThings aggiornata senza inviare credenziali.")
+                else:
+                    LOGGER.info("Controllo preventivo senza rinnovo, nessun accesso avviato.")
+            except Exception:
+                LOGGER.info("Controllo preventivo non disponibile, sessione invariata.")
+
+    async def _wait_for_sso(self, page) -> bool:
+        """Allow redirects to finish before entering any credentials."""
+        if not self._credentials.get("email") or self._credentials.get("blocked"):
+            return False
+        for _ in range(5):
+            if self._manual_required or time.monotonic() < self._manual_until:
+                return False
+            await asyncio.sleep(1)
+            active = await self.select_valid_page()
+            if active.url.startswith(ORIGIN + "/"):
+                try:
+                    await self._request_once(ROOT + "locations")
+                except SessionRequired:
+                    continue
+                await self.persist()
+                LOGGER.info("Sessione SmartThings confermata senza inserire la password.")
+                return True
+            if page.is_closed():
+                break
+        return False
 
     async def select_valid_page(self):
         pages = [page for page in self.context.pages if not page.is_closed()]
@@ -204,7 +258,7 @@ class SamsungBrowser:
         now = time.time()
         attempts = [stamp for stamp in self._credentials.get("attempts", [])
                     if isinstance(stamp, (int, float)) and now - 3600 < stamp <= now]
-        if now - self._credentials.get("last_attempt", 0) < 300 or len(attempts) >= 3:
+        if now - self._credentials.get("last_attempt", 0) < self.min_login_seconds or len(attempts) >= 3:
             self._defer_recovery("login_cooldown")
             return False
         # Persist before the first form interaction, including across restarts.
@@ -330,9 +384,14 @@ class SamsungBrowser:
                                and urlsplit(p.url).hostname == "account.samsung.com"]
                 if login_pages:
                     self.page = login_pages[-1]
+                    if await self._wait_for_sso(login_pages[-1]):
+                        return True
                     try:
-                        await self._fill_credentials(self.page)
+                        await self._fill_credentials(login_pages[-1])
                     except Exception:
+                        # A successful navigation can destroy the form while Playwright waits.
+                        if await self._wait_for_sso(login_pages[-1]):
+                            return True
                         self._defer_recovery("login_page_unavailable")
                         raise WebsiteError("Pagina Samsung temporaneamente non disponibile; il recupero sarà riprovato.") from None
                     await self.select_valid_page()

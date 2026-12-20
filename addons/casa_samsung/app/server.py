@@ -66,7 +66,7 @@ class Server:
 
     async def info(self, request):
         return web.json_response({"id": self.settings["id"], "name": "Casa Samsung",
-                                  "version": "1.0.6", "requires_internet": True,
+                                  "version": "1.0.7", "requires_internet": True,
                                   "transport": "smartthings_web", "login_path": self.login_path})
 
     async def pair_start(self, request):
@@ -248,8 +248,12 @@ class Server:
 
 if __name__ == "__main__":
     os.umask(0o077)
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     data = Path(os.getenv("CASA_DATA", "/data"))
     browser = SamsungBrowser(data, "http://127.0.0.1:9222")
+    options = data / "options.json"
+    if options.exists():
+        minutes = json.loads(options.read_text()).get("min_login_minutes", 5)
+        browser.min_login_seconds = 60 * max(5, min(1440, int(minutes)))
     service = Server(data, browser)
     web.run_app(service.application(), host="0.0.0.0", port=8099, access_log=None)
