@@ -4,7 +4,7 @@ Progetto originale di **Riccardo Burrai · [@rickyb82](https://github.com/rickyb
 
 ## Versione personale di Rok820
 
-Questo fork contiene l’**app 1.0.7** e l’**integrazione 1.0.6**. L’app controlla la sessione ogni sei ore e attende il completamento dell’accesso automatico prima di usare la password. La durata della sessione dipende da Samsung. Vedi [opzioni e limiti](addons/casa_samsung/DOCS.md).
+Questo fork contiene l’**app 1.0.8** e l’**integrazione 1.0.6**. L’app controlla la sessione dopo 15 minuti e poi ogni sei ore, riprova due volte in caso di errori temporanei e attende il completamento dell’accesso automatico prima di usare la password. La durata della sessione dipende da Samsung. Vedi [opzioni e limiti](addons/casa_samsung/DOCS.md).
 
 Per provare l’app modificata, il repository dello Store è `https://github.com/Rok820/casasamsung`. Se usi già la versione originale, conserva un backup e verifica l’abbinamento prima di passare alla copia. Evita di eseguire le due app contemporaneamente.
 
