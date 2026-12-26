@@ -37,3 +37,7 @@ Il percorso attuale richiede Internet e usa il sito Samsung. Funziona con il Mac
 Ogni sei ore di funzionamento, con sessione attiva, l’app legge la pagina SmartThings senza seguire reindirizzamenti o inviare la password. Samsung decide la durata della sessione. Quando serve il recupero, l’app attende fino a cinque secondi in più per verificare se il sito completa l’accesso da solo.
 
 In Configurazione, `min_login_minutes` indica la distanza minima tra due tentativi automatici con credenziali (da 5 a 1440 minuti, valore iniziale 5, massimo tre tentativi l’ora). Il limite vale anche dopo un riavvio e non blocca il riuso della sessione. Un intervallo superiore alla durata della sessione può lasciare indisponibili dispositivi e automazioni fino al prossimo tentativo. Per esempio, con 1440 minuti e una scadenza dopo otto ore potresti restare senza controllo per sedici ore. Gli avvisi di sicurezza Samsung restano attivi.
+
+### Controllo preventivo (1.0.8)
+
+Il primo controllo avviene dopo circa 15 minuti dall'avvio, poi ogni sei ore con sessione attiva. In caso di timeout, errore di trasporto o risposta HTTP 408 o 5xx, il controllo riprova dopo cinque minuti e, se necessario, dopo altri quindici. Poi torna alla cadenza normale. I reindirizzamenti e le risposte HTTP 401, 403 e 429 non attivano questi tentativi. Il controllo non inserisce password e non invia comandi. Samsung decide se prolungare la sessione. Il normale recupero di una sessione scaduta rimane separato.
