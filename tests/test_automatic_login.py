@@ -379,3 +379,36 @@ async def test_long_interval_survives_restart(tmp_path, monkeypatch):
     assert not b._begin_login_attempt()
     now += 16 * 3600
     assert b._begin_login_attempt()
+
+@pytest.mark.asyncio
+async def test_preventive_retry_budget(tmp_path, monkeypatch):
+    clock = [1000]
+    monkeypatch.setattr('samsung.time', SimpleNamespace(monotonic=lambda: clock[0]))
+    page = Page('https://my.smartthings.com/advanced')
+    b = browser_for(tmp_path, [page])
+    b.authenticated = True
+    b.persist = AsyncMock()
+    b._recover_session = AsyncMock()
+    page.evaluate.side_effect = [TimeoutError(), 'retry', 'retry', True, 'retry', True, False]
+    assert b._next_session_check == 1900
+    for i, delay in enumerate([300, 900, 21600, 21600, 300, 21600, 21600]):
+        clock[0] = b._next_session_check
+        await b._refresh_web_session()
+        await b._refresh_web_session()
+        assert page.evaluate.await_count == i + 1
+        assert b._next_session_check == clock[0] + delay
+    assert b.persist.await_count == 2
+    b._recover_session.assert_not_awaited()
+    page.goto.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_preventive_check_skips_challenge_and_expired_session(tmp_path):
+    page = Page('https://my.smartthings.com/advanced')
+    b = browser_for(tmp_path, [page])
+    b._next_session_check = 0
+    await b._refresh_web_session()
+    b.authenticated = True
+    b._credentials['blocked'] = 'verification'
+    await b._refresh_web_session()
+    page.evaluate.assert_not_awaited()
