@@ -66,7 +66,8 @@ class SamsungBrowser:
         self.definitions: dict[str, dict] = {}
         self._session_file = data_dir / "session.json"
         self._cookie_task = None
-        self._next_session_check = time.monotonic() + 6 * 3600
+        self._next_session_check = time.monotonic() + 900
+        self._session_failures = 0
         self.min_login_seconds = 300
         self.recovery_state = "idle"
         self.recovery_reason = None
@@ -154,6 +155,7 @@ class SamsungBrowser:
         async with self.lock:
             now = time.monotonic()
             if (now < self._next_session_check or not self.authenticated
+                    or self._credentials.get("blocked")
                     or self._manual_required or now < self._manual_until
                     or (self._recovery_task and not self._recovery_task.done())):
                 return
@@ -167,15 +169,31 @@ class SamsungBrowser:
                         credentials: 'same-origin', mode: 'same-origin', cache: 'no-store',
                         redirect: 'manual', signal: AbortSignal.timeout(5000)
                     });
+                    if (response.status >= 500 || response.status === 408) return 'retry';
                     return response.ok;
                 }""")
-                if ok:
+                if ok == "retry":
+                    self._schedule_session_retry(now)
+                    return
+                self._session_failures = 0
+                if ok is True:
                     await self.persist()
                     LOGGER.info("Pagina SmartThings aggiornata senza inviare credenziali.")
                 else:
                     LOGGER.info("Controllo preventivo senza rinnovo, nessun accesso avviato.")
             except Exception:
-                LOGGER.info("Controllo preventivo non disponibile, sessione invariata.")
+                self._schedule_session_retry(now)
+
+    def _schedule_session_retry(self, now: float) -> None:
+        delays = (300, 900)
+        if self._session_failures < len(delays):
+            delay = delays[self._session_failures]
+            self._session_failures += 1
+        else:
+            delay = 6 * 3600
+            self._session_failures = 0
+        self._next_session_check = now + delay
+        LOGGER.info("Controllo preventivo rinviato di %d minuti.", delay // 60)
 
     async def _wait_for_sso(self, page) -> bool:
         """Allow redirects to finish before entering any credentials."""
